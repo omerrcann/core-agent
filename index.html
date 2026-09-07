@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORE AGENT — Personal AI Agent</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+
+    <div class="app-container">
+        <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Toggle Menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+
+        <aside id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-title">>> CORE AGENT</div>
+                <div class="logo-subtitle">PERSONAL AI AGENT</div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button class="nav-item active" data-view="chat">
+                    <span class="nav-symbol">>></span> NEW CHAT
+                </button>
+                <button class="nav-item" data-view="chat">
+                    <span class="nav-symbol">>></span> CHAT
+                </button>
+                <button class="nav-item" data-view="history">
+                    <span class="nav-symbol">>></span> HISTORY
+                </button>
+                <button class="nav-item" data-view="memory">
+                    <span class="nav-symbol">>></span> MEMORY
+                </button>
+                <button class="nav-item" data-view="files">
+                    <span class="nav-symbol">>></span> FILES
+                </button>
+                <button class="nav-item" data-view="settings">
+                    <span class="nav-symbol">>></span> SETTINGS
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="system-status-widget">
+                    <div class="widget-row">
+                        <span class="widget-label">OLLAMA</span>
+                        <span id="ollama-status-indicator" class="status-badge offline">● OFFLINE</span>
+                    </div>
+                    <div class="widget-row model-row">
+                        <span class="widget-label">MODEL</span>
+                        <select id="sidebar-model-select" class="inline-select">
+                            <option value="qwen3:8b">qwen3:8b</option>
+                        </select>
+                    </div>
+                    <div class="widget-row">
+                        <span class="widget-label">LOCAL INFERENCE</span>
+                        <span class="widget-value">ACTIVE</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+
+            <div class="views-wrapper">
+
+                <section id="view-chat" class="view-panel active">
+                    <header class="chat-header">
+                        <div class="session-info">
+                            <span class="prompt-symbol">>></span> <span class="header-title">ACTIVE SESSION</span>
+                            <span id="current-session-id" class="session-tag">SESSION_001</span>
+                        </div>
+                        <div class="header-meta">
+                            <span class="meta-item">MODEL: <strong id="header-model-display">qwen3:8b</strong></span>
+                            <span class="meta-item">STATUS: <strong class="status-online">ONLINE</strong></span>
+                        </div>
+                    </header>
+
+                    <div id="chat-messages-container" class="chat-messages-container">
+                        <div id="empty-state" class="empty-state">
+                            <div class="empty-banner">
+                                <h1>>> CORE AGENT</h1>
+                                <p class="empty-sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM</p>
+                                <div class="system-status-line">SYSTEM STATUS: <span class="status-online">ONLINE</span></div>
+                            </div>
+                            <div class="prompt-grid-title">> How can I assist you?</div>
+                            <div class="prompt-grid">
+                                <button class="prompt-card" data-prompt="Analyze my code and find optimization opportunities.">
+                                    > Analyze my code
+                                </button>
+                                <button class="prompt-card" data-prompt="Explain this complex topic step by step in detail.">
+                                    > Explain this topic
+                                </button>
+                                <button class="prompt-card" data-prompt="Plan my day efficiently with structured task priorities.">
+                                    > Plan my day
+                                </button>
+                                <button class="prompt-card" data-prompt="Analyze my loaded files and summarize key metrics.">
+                                    > Analyze my files
+                                </button>
+                                <button class="prompt-card" data-prompt="Help me architect my ongoing software project.">
+                                    > Help me with my project
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="error-banner" class="error-banner hidden">
+                        <div class="error-content">
+                            <div class="error-title">>> SYSTEM ERROR</div>
+                            <div class="error-desc">OLLAMA CONNECTION FAILED<br>Unable to connect to local inference server.</div>
+                            <div class="error-status">STATUS: OFFLINE</div>
+                            <button id="retry-connection-btn" class="terminal-btn">[ RETRY ]</button>
+                        </div>
+                    </div>
+
+                    <footer class="chat-input-footer">
+                        <div class="input-wrapper">
+                            <span class="input-prompt-symbol">></span>
+                            <textarea id="chat-input" rows="1" placeholder="Ask CORE AGENT anything... (Enter to send, Shift+Enter for new line)"></textarea>                               <button id="send-btn" class="send-btn" aria-label="Send Message">SEND</button>
+                        </div>
+                        <div class="input-shortcuts-hint">
+                            <span>ENTER ➔ Send</span>
+                            <span>SHIFT + ENTER ➔ New Line</span>
+                            <span>CTRL + K ➔ New Chat</span>
+                            <span>CTRL + L ➔ Clear</span>
+                        </div>
+                    </footer>
+                </section>
+
+                <section id="view-history" class="view-panel">
+                    <div class="panel-header">
+                        <h2>>> HISTORY</h2>
+                        <p class="panel-desc">Previous conversation logs and session archives.</p>
+                    </div>
+                    <div id="history-content-container" class="history-container">
+                    </div>
+                </section>
+
+                <section id="view-memory" class="view-panel">
+                    <div class="panel-header">
+                        <h2>>> MEMORY</h2>
+                        <p class="panel-desc">Persistent agent knowledge base and user preferences.</p>
+                    </div>
+                    <div class="memory-container">
+                        <div class="memory-status-bar">
+                            <span>MEMORY STATUS: <strong class="status-online">ACTIVE</strong></span>
+                            <button id="add-memory-btn" class="terminal-btn-small">[ + ADD MEMORY ]</button>
+                        </div>
+                        <div id="memory-list" class="memory-list">
+                        </div>
+                    </div>
+                </section>
+
+                <section id="view-files" class="view-panel">
+                    <div class="panel-header">
+                        <h2>>> FILES</h2>
+                        <p class="panel-desc">Context documents loaded for local RAG and analysis.</p>
+                    </div>
+                    <div class="files-container">
+                        <div class="files-action-bar">
+                            <span class="files-category">DOCUMENTS</span>
+                            <button id="add-file-btn" class="terminal-btn-small">[ + ADD FILE ]</button>
+                            <input type="file" id="hidden-file-input" multiple style="display: none;">
+                        </div>
+                        <div id="files-list" class="files-list">
+                        </div>
+                    </div>
+                </section>
+
+                <section id="view-settings" class="view-panel">
+                    <div class="panel-header">
+                        <h2>>> SETTINGS</h2>
+                        <p class="panel-desc">System configurations, API parameters, and interface rules.</p>
+                    </div>
+                    <div class="settings-container">
+                        <div class="settings-group">
+                            <h3>MODEL</h3>
+                            <div class="setting-row">
+                                <label for="setting-ollama-url">Ollama URL</label>
+                                <input type="text" id="setting-ollama-url" value="http://localhost:11434">
+                            </div>
+                            <div class="setting-row">
+                                <label for="setting-default-model">Default Model</label>
+                                <select id="setting-default-model">
+                                    <option value="qwen3:8b">qwen3:8b</option>
+                                </select>
+                            </div>
+                            <div class="setting-row">
+                                <label for="setting-temperature">Temperature (<span id="temp-val">0.7</span>)</label>
+                                <input type="range" id="setting-temperature" min="0" max="1" step="0.1" value="0.7">
+                            </div>
+                            <div class="setting-row">
+                                <label for="setting-context-length">Context Length</label>
+                                <input type="number" id="setting-context-length" value="32768">
+                            </div>
+                        </div>
+
+                        <div class="settings-group">
+                            <h3>INTERFACE</h3>
+                            <div class="setting-row">
+                                <label for="setting-font-size">Font Size (px)</label>
+                                <input type="number" id="setting-font-size" value="14" min="12" max="18">
+                            </div>
+                            <div class="setting-row">
+                                <label for="setting-animations">Animations</label>
+                                <select id="setting-animations">
+                                    <option value="ON">ON</option>
+                                    <option value="OFF">OFF</option>
+                                </select>
+                            </div>
+                            <div class="setting-row">
+                                <label for="setting-accent-color">Accent Color</label>
+                                <input type="color" id="setting-accent-color" value="#B6FF00">
+                            </div>
+                        </div>
+
+                        <div class="settings-actions">
+                            <button id="save-settings-btn" class="terminal-btn">[ SAVE SETTINGS ]</button>
+                            <span id="settings-save-feedback" class="settings-feedback hidden">SETTINGS SAVED SUCCESSFULLY</span>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+        </main>
+
+        <aside id="system-panel" class="system-panel">
+            <div class="system-panel-header">
+                >> SYSTEM
+            </div>
+            <div class="system-panel-body">
+                <div class="sys-widget">
+                    <span class="sys-label">OLLAMA</span>
+                    <span id="sys-panel-status" class="status-badge offline">● OFFLINE</span>
+                </div>
+                <div class="sys-widget">
+                    <span class="sys-label">MODEL</span>
+                    <span id="sys-panel-model" class="sys-value accent-text">qwen3:8b</span>
+                </div>
+                </div>
+                <div class="sys-widget">
+                    <span class="sys-label">MODE</span>
+                    <span class="sys-value">LOCAL</span>
+                </div>
+                <div class="sys-widget">
+                    <span class="sys-label">LATENCY</span>
+                    <span id="sys-panel-latency" class="sys-value">-- ms</span>
+                </div>
+                <div class="sys-widget">
+                    <span class="sys-label">TOKENS</span>
+                    <span id="sys-panel-tokens" class="sys-value">0</span>
+                </div>
+                <div class="sys-widget">
+                    <span class="sys-label">CONTEXT</span>
+                    <span id="sys-panel-context" class="sys-value">0 / 32,768</span>
+                </div>
+    </div>
+        </aside>
+    </div>
+
+    <script type="module" src="script.js"></script>
+</body>
+</html>
