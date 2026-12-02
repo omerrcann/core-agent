@@ -13,11 +13,7 @@ export const STATE = {
         { id: 2, category: 'USER PREFERENCES', text: 'AI Response Style: Detailed & Technical' },
         { id: 3, category: 'INTERESTS', text: 'AI, Data Science, Software Development, Statistics' }
     ],
-    files: [
-        { id: 1, name: 'thesis_draft.pdf', type: 'PDF', size: '2.4 MB', date: '2026-06-12' },
-        { id: 2, name: 'project_notes.md', type: 'MD', size: '45 KB', date: '2026-08-04' },
-        { id: 3, name: 'ecommerce_dataset.csv', type: 'CSV', size: '14.8 MB', date: '2026-02-18' }
-    ],
+    files: [],
     modelsList: [],
     isOllamaConnected: false,
     tokenCount: 0,

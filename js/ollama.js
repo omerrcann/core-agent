@@ -1,9 +1,11 @@
 import { STATE } from './state.js';
 import { updateTokenCount, scrollToBottom } from './chat.js';
+import { escapeHtml, renderMarkdown } from './render.js';
 
 export async function checkOllamaConnection() {
     const startTime = performance.now();
-    const targetUrl = 'http://127.0.0.1:11434/api/tags';
+    // Ayarlardan girilen adres kullanılır (eskiden 127.0.0.1 sabit yazılıydı)
+    const targetUrl = `${STATE.ollamaUrl.replace(/\/+$/, '')}/api/tags`;
 
     try {
         const response = await fetch(targetUrl, {
@@ -65,7 +67,7 @@ function populateModels(models) {
 
     STATE.modelsList.forEach(modelName => {
         const selected = modelName === STATE.selectedModel ? 'selected' : '';
-        optionsHtml += `<option value="${modelName}" ${selected}>${modelName}</option>`;
+        optionsHtml += `<option value="${escapeHtml(modelName)}" ${selected}>${escapeHtml(modelName)}</option>`;
     });
 
     selectEl.innerHTML = optionsHtml;
@@ -92,12 +94,19 @@ function hideErrorState() {
     document.getElementById('error-banner').classList.add('hidden');
 }
 
+// Kullanıcının "Hafıza" ekranında kaydettiği bilgiler sistem mesajına eklenir.
+function memoryBlock() {
+    if (!STATE.memory.length) return '';
+    const lines = STATE.memory.map(m => `- [${m.category}] ${m.text}`).join('\n');
+    return `\n\nKullanıcı hakkında bilinenler (yanıtlarını buna göre uyarla):\n${lines}`;
+}
+
 export async function streamResponseFromOllama(promptText, messageId, currentSession, saveDataCallback) {
     const messageElement = document.getElementById(messageId);
     const bodyEl = messageElement ? messageElement.querySelector('.message-body') : null;
 
     if (bodyEl) {
-        bodyEl.innerHTML = `PROCESSING REQUEST...<br>MODEL: ${STATE.selectedModel}<br>STATUS: GENERATING<span class="blinking-cursor"></span>`;
+        bodyEl.innerHTML = `PROCESSING REQUEST...<br>MODEL: ${escapeHtml(STATE.selectedModel)}<br>STATUS: GENERATING<span class="blinking-cursor"></span>`;
     }
 
     const ollamaMessages = currentSession.messages
@@ -113,7 +122,7 @@ export async function streamResponseFromOllama(promptText, messageId, currentSes
 
         const systemPrompt = {
             role: 'system',
-            content: `KESİN TALİMAT: Sen OpenAI, Microsoft veya başka bir büyük teknoloji şirketi DEĞİLSİN. Sen tamamen yerel bilgisayarda Ollama altyapısı üzerinde çalışan özel bir yapay zeka asistanısın. İsmin CORE AGENT. Asla OpenAI, Google veya başka bir şirket tarafından geliştirildiğini iddia etme. Seni Ömer Can Sarı adında bir yazılımcı/geliştirici yapılandırdı. İsmin CORE AGENT. Kullanıcı sana kim olduğunu veya seni kimin tasarladığını sorduğunda ASLA Microsoft veya OpenAI deme. Kesinlikle ve sadece Ömer Can Sarı tarafından tasarlandığını ve yerel bir arayüz olduğunu söyle. Türkçe dilinde akıcı, teknik ve net yanıtlar ver. Şu anki tarih: ${dateString}, saat: ${timeString}.`
+            content: `KESİN TALİMAT: Sen OpenAI, Microsoft veya başka bir büyük teknoloji şirketi DEĞİLSİN. Sen tamamen yerel bilgisayarda Ollama altyapısı üzerinde çalışan özel bir yapay zeka asistanısın. İsmin CORE AGENT. Asla OpenAI, Google veya başka bir şirket tarafından geliştirildiğini iddia etme. Seni Ömer Can Sarı adında bir yazılımcı/geliştirici yapılandırdı. İsmin CORE AGENT. Kullanıcı sana kim olduğunu veya seni kimin tasarladığını sorduğunda ASLA Microsoft veya OpenAI deme. Kesinlikle ve sadece Ömer Can Sarı tarafından tasarlandığını ve yerel bir arayüz olduğunu söyle. Türkçe dilinde akıcı, teknik ve net yanıtlar ver. Şu anki tarih: ${dateString}, saat: ${timeString}.${memoryBlock()}`
         };
     try {
         const response = await fetch(`${STATE.ollamaUrl}/api/chat`, {
@@ -134,35 +143,39 @@ export async function streamResponseFromOllama(promptText, messageId, currentSes
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
+        const targetMsg = currentSession.messages.find(m => m.id === messageId);
         let fullResponseText = '';
+        // Ağdan gelen bir parça bir JSON satırının ortasında bitebilir. Tamamlanmamış son
+        // satırı tamponda tutup bir sonraki parçayla birleştiriyoruz.
+        let buffer = '';
+
+        const handleLine = (line) => {
+            if (line.trim() === '') return;
+            try {
+                const json = JSON.parse(line);
+                if (json.message && json.message.content) {
+                    fullResponseText += json.message.content;
+                    if (targetMsg) targetMsg.text = fullResponseText;
+                    updateAIMessageContent(messageId, fullResponseText);
+                    updateTokenCount(currentSession);
+                }
+            } catch (e) {
+                console.error('JSON parse error in stream:', e);
+            }
+        };
 
         while (true) {
             const { done, value } = await reader.read();
             if (done) break;
 
-            const chunk = decoder.decode(value, { stream: true });
-            const lines = chunk.split('\n');
-
-            for (const line of lines) {
-                if (line.trim() !== '') {
-                    try {
-                        const json = JSON.parse(line);
-                        if (json.message && json.message.content) {
-                            fullResponseText += json.message.content;
-                            updateAIMessageContent(messageId, fullResponseText);
-                            updateTokenCount(fullResponseText);
-                        }
-                    } catch (e) {
-                        console.error('JSON parse error in stream:', e);
-                    }
-                }
-            }
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop();  // son eleman yarım kalmış olabilir
+            lines.forEach(handleLine);
         }
+        buffer += decoder.decode();
+        handleLine(buffer);
 
-        const targetMsg = currentSession.messages.find(m => m.id === messageId);
-        if (targetMsg) {
-            targetMsg.text = fullResponseText;
-        }
         saveDataCallback();
 
     } catch (error) {
@@ -180,27 +193,8 @@ function updateAIMessageContent(messageId, text) {
     const bodyEl = messageElement.querySelector('.message-body');
     if (!bodyEl) return;
 
-    let parsedHtml = marked.parse(text);
-    parsedHtml = parsedHtml.replace(/<pre><code class="language-(.*?)">([\s\S]*?)<\/code><\/pre>/g, (match, lang, code) => {
-        const decodedCode = unescapeHtml(code);
-        return `
-            <div class="code-block-wrapper">
-                <div class="code-block-header">
-                    <span class="code-lang">${lang.toUpperCase()}</span>
-                    <button class="copy-code-btn" onclick="copyCodeSnippet(this)">COPY</button>
-                </div>
-                <pre><code>${decodedCode}</code></pre>
-            </div>
-        `;
-    });
-
-    bodyEl.innerHTML = parsedHtml + '<span class="blinking-cursor"></span>';
+    bodyEl.innerHTML = renderMarkdown(text) + '<span class="blinking-cursor"></span>';
     scrollToBottom();
-}
-
-function unescapeHtml(html) {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    return doc.documentElement.textContent;
 }
 
 window.copyCodeSnippet = function(btn) {

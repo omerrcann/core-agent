@@ -1,6 +1,7 @@
 import { STATE, saveDataToStorage } from './state.js';
 import { createNewChat, renderChatMessages } from './chat.js';
 import { checkOllamaConnection } from './ollama.js';
+import { escapeHtml } from './render.js';
 
 export function switchView(viewName) {
     const panels = document.querySelectorAll('.view-panel');
@@ -29,7 +30,7 @@ export function loadHistoryView() {
         html += `
             <div class="history-item-wrapper" style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
                 <div class="history-item" onclick="switchSession('${id}')" style="flex-grow: 1; cursor: pointer;">
-                    <span class="history-item-title">${session.title || id}</span>
+                    <span class="history-item-title">${escapeHtml(session.title || id)}</span>
                     <span class="history-item-time">${id}</span>
                 </div>
                 <button class="action-icon-btn delete" onclick="deleteSession('${id}')" style="height: 42px; padding: 0 12px;">DELETE</button>
@@ -73,8 +74,8 @@ export function loadMemoryView() {
         html += `
             <div class="memory-card" id="mem-${mem.id}">
                 <div class="memory-card-content">
-                    <span class="memory-card-category">${mem.category}</span>
-                    <span class="memory-card-text">${mem.text}</span>
+                    <span class="memory-card-category">${escapeHtml(mem.category)}</span>
+                    <span class="memory-card-text">${escapeHtml(mem.text)}</span>
                 </div>
                 <div class="memory-card-actions">
                     <button class="action-icon-btn" onclick="editMemory(${mem.id})">EDIT</button>
@@ -94,7 +95,7 @@ export function addNewMemoryItem() {
 
     const newMem = {
         id: Date.now(),
-        category: category.toUpperCase(),
+        category: (category || 'USER PREFERENCES').toUpperCase(),
         text: text
     };
 
@@ -131,9 +132,9 @@ export function loadFilesView() {
         html += `
             <div class="file-card">
                 <div class="file-card-info">
-                    <span class="file-icon">[${file.type}]</span>
+                    <span class="file-icon">[${escapeHtml(file.type)}]</span>
                     <div>
-                        <div class="file-name">${file.name}</div>
+                        <div class="file-name">${escapeHtml(file.name)}</div>
                         <div class="file-meta">${file.size} • Added ${file.date}</div>
                     </div>
                 </div>

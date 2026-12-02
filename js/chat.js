@@ -1,8 +1,15 @@
 import { STATE, saveDataToStorage } from './state.js';
 import { streamResponseFromOllama } from './ollama.js';
+import { escapeHtml, renderMarkdown } from './render.js';
 
 export function createNewChat() {
-    const newId = `SESSION_${String(Object.keys(STATE.sessions).length + 1).padStart(3, '0')}`;
+    // Numara "oturum adedi + 1" değil "en büyük numara + 1": bir oturum silindikten sonra
+    // yeni oturumun var olan bir oturumla aynı numarayı alıp onun üzerine yazmasını önler.
+    const maxNo = Object.keys(STATE.sessions)
+        .map(id => parseInt(id.replace('SESSION_', ''), 10))
+        .filter(n => !Number.isNaN(n))
+        .reduce((a, b) => Math.max(a, b), 0);
+    const newId = `SESSION_${String(maxNo + 1).padStart(3, '0')}`;
     STATE.currentSessionId = newId;
     STATE.sessions[newId] = {
         title: 'New Session',
@@ -92,32 +99,21 @@ export function renderChatMessages() {
     session.messages.forEach(msg => {
         const isUser = msg.sender === 'user';
         const senderLabel = isUser ? '>> USER' : '>> CORE AGENT';
-        let bodyContent = msg.text;
+        let bodyContent;
 
-        if (!isUser && msg.text) {
-            bodyContent = marked.parse(msg.text);
-            bodyContent = bodyContent.replace(/<pre><code class="language-(.*?)">([\s\S]*?)<\/code><\/pre>/g, (match, lang, code) => {
-                const doc = new DOMParser().parseFromString(code, 'text/html');
-                const decodedCode = doc.documentElement.textContent;
-                return `
-                    <div class="code-block-wrapper">
-                        <div class="code-block-header">
-                            <span class="code-lang">${lang.toUpperCase()}</span>
-                            <button class="copy-code-btn" onclick="copyCodeSnippet(this)">COPY</button>
-                        </div>
-                        <pre><code>${decodedCode}</code></pre>
-                    </div>
-                `;
-            });
-        } else if (!isUser && !msg.text) {
-            bodyContent = `PROCESSING REQUEST...<br>MODEL: ${STATE.selectedModel}<br>STATUS: GENERATING<span class="blinking-cursor"></span>`;
+        if (isUser) {
+            bodyContent = escapeHtml(msg.text).replace(/\n/g, '<br>');
+        } else if (msg.text) {
+            bodyContent = renderMarkdown(msg.text);
+        } else {
+            bodyContent = `PROCESSING REQUEST...<br>MODEL: ${escapeHtml(STATE.selectedModel)}<br>STATUS: GENERATING<span class="blinking-cursor"></span>`;
         }
 
         html += `
             <div class="chat-message ${isUser ? 'user' : 'ai'}" ${msg.id ? `id="${msg.id}"` : ''}>
                 <div class="message-header">
                     <span class="message-sender">${senderLabel}</span>
-                    <span class="message-time">${msg.time}</span>
+                    <span class="message-time">${escapeHtml(msg.time)}</span>
                 </div>
                 <div class="message-body">${bodyContent}</div>
             </div>
@@ -133,9 +129,12 @@ export function scrollToBottom() {
     container.scrollTop = container.scrollHeight;
 }
 
-export function updateTokenCount(text) {
-    const estimatedTokens = Math.round(text.length / 4);
-    STATE.tokenCount += estimatedTokens;
+// Tahmini token sayısı (~4 karakter = 1 token). Eskiden her akış parçasında cevabın tamamı
+// yeniden toplama ekleniyordu ve sayı katlanarak şişiyordu; artık oturumdaki tüm mesajlar
+// baştan sayılıyor.
+export function updateTokenCount(session) {
+    const chars = (session?.messages || []).reduce((sum, m) => sum + (m.text || '').length, 0);
+    STATE.tokenCount = Math.round(chars / 4);
     document.getElementById('sys-panel-tokens').textContent = STATE.tokenCount.toLocaleString();
     document.getElementById('sys-panel-context').textContent = `${Math.min(STATE.tokenCount, STATE.contextLength).toLocaleString()} / ${STATE.contextLength.toLocaleString()}`;
 }

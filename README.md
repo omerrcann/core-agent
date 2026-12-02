@@ -2,17 +2,17 @@
 
 CORE AGENT, yerel yapay zeka modelleriyle çalışmak için geliştirilmiş kişisel bir AI arayüzüdür. Proje, herhangi bir frontend framework'ü veya UI kütüphanesi kullanılmadan **HTML5, CSS3 ve Vanilla JavaScript** ile geliştirilmiştir.
 
-Uygulama, yerel bilgisayarda çalışan **Ollama** ile iletişim kurarak yapay zeka modelleriyle sohbet etmeyi sağlar. Yanıtlar streaming olarak alınabilir ve sohbet geçmişi, hafıza, dosya bağlamı ve uygulama ayarları tarayıcının `localStorage` alanında yönetilebilir.
+Uygulama, yerel bilgisayarda çalışan **Ollama** ile iletişim kurarak yapay zeka modelleriyle sohbet etmeyi sağlar. Yanıtlar streaming olarak alınabilir ve sohbet geçmişi, hafıza, dosya listesi ve uygulama ayarları tarayıcının `localStorage` alanında yönetilebilir.
 
 ## Özellikler
 
 * Ollama üzerinden yerel AI modelleriyle sohbet
 * Gerçek zamanlı streaming yanıtlar
-* Markdown ve kod bloğu desteği
+* Markdown ve kod bloğu desteği (çıktılar DOMPurify ile temizlenir, HTML örnekleri çalıştırılmaz)
 * Kod kopyalama özelliği
 * Sohbet geçmişi yönetimi
-* Kullanıcı hafızası yönetimi
-* Yerel dosya bağlamı
+* Kullanıcı hafızası: kaydedilen bilgiler her istekte modele sistem mesajı olarak gönderilir
+* Dosya listesi (şimdilik yalnızca dosya adı ve boyutu tutulur, içerik modele gönderilmez)
 * Model seçimi
 * Temperature ve context length ayarları
 * Responsive arayüz
@@ -91,14 +91,14 @@ Ollama'yı başlatmak için:
 **Windows:**
 
 ```powershell
-$env:OLLAMA_ORIGINS="*"
+$env:OLLAMA_ORIGINS="http://localhost:8000"
 ollama serve
 ```
 
 **macOS / Linux:**
 
 ```bash
-OLLAMA_ORIGINS="*" ollama serve
+OLLAMA_ORIGINS="http://localhost:8000" ollama serve
 ```
 
 Daha sonra proje klasöründe yerel HTTP sunucusu başlatılabilir:
