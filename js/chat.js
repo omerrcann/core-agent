@@ -32,6 +32,8 @@ export async function handleSendMessage() {
     const inputEl = document.getElementById('chat-input');
     const text = inputEl.value.trim();
     if (!text) return;
+    // Cevap gelirken yeni istek gönderilirse Ollama onu sıraya koyar ve her şey daha da yavaşlar.
+    if (STATE.isGenerating) return;
 
     if (!STATE.sessions[STATE.currentSessionId]) {
         STATE.sessions[STATE.currentSessionId] = { title: text.slice(0, 30), messages: [] };
@@ -65,7 +67,16 @@ export async function handleSendMessage() {
     renderChatMessages();
     scrollToBottom();
 
-    await streamResponseFromOllama(text, aiMessageId, currentSession, saveDataToStorage);
+    const sendBtn = document.getElementById('send-btn');
+    STATE.isGenerating = true;
+    if (sendBtn) sendBtn.disabled = true;
+    try {
+        await streamResponseFromOllama(text, aiMessageId, currentSession, saveDataToStorage);
+        STATE.modelReady = true;
+    } finally {
+        STATE.isGenerating = false;
+        if (sendBtn) sendBtn.disabled = false;
+    }
 }
 
 export function renderChatMessages() {

@@ -2,7 +2,12 @@ export const STATE = {
     ollamaUrl: 'http://127.0.0.1:11434',
     selectedModel: 'llama3.1:latest',
     temperature: 0.7,
-    contextLength: 32768,
+    // 4096 token: 8B bir model + 4 GB'lık ekran kartı için makul. 32768'de model bellekte
+    // ~9.5 GB tutuyor, işin çoğu işlemciye kalıyor ve yükleme yaklaşık 1 dakika sürüyordu.
+    contextLength: 4096,
+    keepAlive: '30m',      // model 30 dk kullanılmazsa bellekten atılır (Ollama varsayılanı 5 dk)
+    isGenerating: false,
+    modelReady: false,
     fontSize: 14,
     animations: 'ON',
     accentColor: '#B6FF00',
@@ -46,7 +51,10 @@ export function loadSettingsFromStorage() {
         const parsed = JSON.parse(savedSettings);
         STATE.ollamaUrl = parsed.ollamaUrl || STATE.ollamaUrl;
         STATE.temperature = parsed.temperature ?? STATE.temperature;
-        STATE.contextLength = parsed.contextLength || STATE.contextLength;
+        // Eski varsayılan 32768 kayıtlıysa yeni varsayılana çek (kullanıcı özel bir değer
+        // girdiyse ona dokunma).
+        STATE.contextLength = (parsed.contextLength && parsed.contextLength !== 32768)
+            ? parsed.contextLength : STATE.contextLength;
         STATE.fontSize = parsed.fontSize || STATE.fontSize;
         STATE.animations = parsed.animations || STATE.animations;
         STATE.accentColor = parsed.accentColor || STATE.accentColor;

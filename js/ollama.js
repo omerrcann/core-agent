@@ -21,6 +21,7 @@ export async function checkOllamaConnection() {
             STATE.isOllamaConnected = true;
             updateConnectionStatus(true);
             populateModels(data.models || []);
+            warmUpModel();
             hideErrorState();
             console.log('Ollama Connected Successfully:', data.models);
         } else {
@@ -82,6 +83,7 @@ function populateModels(models) {
 
 export function changeModel(modelName) {
     STATE.selectedModel = modelName;
+    warmUpModel();
     document.getElementById('header-model-display').textContent = modelName;
     document.getElementById('sys-panel-model').textContent = modelName;
 }
@@ -101,12 +103,33 @@ function memoryBlock() {
     return `\n\nKullanıcı hakkında bilinenler (yanıtlarını buna göre uyarla):\n${lines}`;
 }
 
+// Modeli kullanıcı daha yazarken arka planda belleğe yükler. Boş bir istek Ollama'ya
+// "modeli yükle ve keep_alive süresince tut" demektir. num_ctx, sohbet istekleriyle aynı
+// olmalı; farklı olursa Ollama modeli yeniden yükler.
+export async function warmUpModel() {
+    STATE.modelReady = false;
+    const model = STATE.selectedModel;
+    try {
+        const res = await fetch(`${STATE.ollamaUrl.replace(/\/+$/, '')}/api/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model, keep_alive: STATE.keepAlive, options: { num_ctx: STATE.contextLength } })
+        });
+        if (res.ok && model === STATE.selectedModel) STATE.modelReady = true;
+    } catch (e) {
+        console.warn('Model warm-up failed:', e);
+    }
+}
+
 export async function streamResponseFromOllama(promptText, messageId, currentSession, saveDataCallback) {
     const messageElement = document.getElementById(messageId);
     const bodyEl = messageElement ? messageElement.querySelector('.message-body') : null;
 
     if (bodyEl) {
-        bodyEl.innerHTML = `PROCESSING REQUEST...<br>MODEL: ${escapeHtml(STATE.selectedModel)}<br>STATUS: GENERATING<span class="blinking-cursor"></span>`;
+        const status = STATE.modelReady
+            ? 'GENERATING'
+            : 'MODEL YÜKLENİYOR (ilk açılışta 1 dakikayı bulabilir, lütfen tekrar göndermeyin)';
+        bodyEl.innerHTML = `PROCESSING REQUEST...<br>MODEL: ${escapeHtml(STATE.selectedModel)}<br>STATUS: ${status}<span class="blinking-cursor"></span>`;
     }
 
     const ollamaMessages = currentSession.messages
@@ -132,6 +155,7 @@ export async function streamResponseFromOllama(promptText, messageId, currentSes
                 model: STATE.selectedModel,
                 messages: [systemPrompt, ...ollamaMessages],
                 stream: true,
+                keep_alive: STATE.keepAlive,
                 options: {
                     temperature: STATE.temperature,
                     num_ctx: STATE.contextLength
