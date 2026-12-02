@@ -115,6 +115,12 @@ http://localhost:8000
 
 adresinden açılabilir.
 
+## Windows'ta Tek Tıkla Çalıştırma
+
+`core-agent-baslat.bat` dosyası Ollama yanıt vermiyorsa Ollama uygulamasını başlatır, `sunucu.py` ile penceresiz bir yerel sunucu açar (yalnızca `127.0.0.1:8000`) ve tarayıcıda uygulamayı açar. Masaüstüne bu dosyaya bir kısayol koyup simge olarak `core-agent.ico` seçilebilir.
+
+Ollama, `localhost` adreslerinden gelen isteklere varsayılan olarak izin verdiği için `OLLAMA_ORIGINS` ayarlamak gerekmez.
+
 ## Klavye Kısayolları
 
 | Kısayol         | İşlev             |
